@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendário Interativo 2025</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121212;
+            color: #E0E0E0;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 0.75rem; /* 12px */
+        }
+        .day {
+            transition: all 0.2s ease-in-out;
+            min-height: 120px;
+        }
+        .day-name {
+            font-size: 0.75rem; /* 12px */
+            font-weight: 600;
+        }
+        .day-number {
+            font-size: 0.875rem; /* 14px */
+        }
+        .other-month {
+            color: #4A4A4A;
+        }
+        .event {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            margin-top: 4px;
+            cursor: pointer;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        /* Custom form styles */
+        .form-input, .form-select, .form-textarea {
+            background-color: #2D2D2D;
+            border: 1px solid #4A4A4A;
+            border-radius: 0.5rem; /* 8px */
+            padding: 0.5rem 0.75rem;
+            color: #E0E0E0;
+            width: 100%;
+        }
+        .form-select {
+            appearance: none;
+        }
+        .form-checkbox:checked {
+            background-color: #2CE69B;
+            border-color: #2CE69B;
+        }
+        /* Custom scrollbar for webkit browsers */
+        .events-container::-webkit-scrollbar,
+        #upcoming-activities-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .events-container::-webkit-scrollbar-thumb,
+        #upcoming-activities-list::-webkit-scrollbar-thumb {
+            background-color: #4A4A4A;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="flex flex-col md:flex-row max-w-7xl mx-auto">
+
+        <!-- Sidebar para Filtros e Atividades -->
+        <aside class="w-full md:w-1/4 md:min-w-[280px] md:mr-8 rounded-lg mb-8 md:mb-0 bg-[#1E1E1E] p-6 h-fit">
+            
+            <div class="mb-8">
+                <h3 class="font-bold mb-4 text-xl">Próximas atividades</h3>
+                <div id="upcoming-activities-list" class="space-y-2 max-h-64 overflow-y-auto pr-2">
+                    <!-- List items will be injected here -->
+                </div>
+            </div>
+
+            <h3 class="font-bold mb-4 text-xl">Filtros</h3>
+            <h4 class="text-sm font-medium mb-3 text-gray-400">Disciplinas</h4>
+            <div id="filterPlatforms" class="space-y-2">
+                <!-- Filter buttons will be generated here by JS -->
+            </div>
+            <button id="clearFiltersBtn" class="w-full mt-6 bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm">Limpar Filtros</button>
+
+        </aside>
+
+        <!-- Conteúdo principal do calendário -->
+        <main class="w-full">
+            <!-- Cabeçalho do Calendário -->
+            <header class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                     <i class="fas fa-calendar-alt text-4xl text-[#2CE69B] mr-4"></i>
+                     <div>
+                         <h1 id="month-year" class="text-4xl font-bold tracking-tight"></h1>
+                         <p class="text-gray-400">Calendário de Conteúdo 2025</p>
+                     </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button id="prev-month" class="bg-[#2D2D2D] hover:bg-[#3f3f3f] text-white font-bold p-2 rounded-lg transition-colors"><i class="fas fa-chevron-left"></i></button>
+                    <button id="today-btn" class="bg-[#2D2D2D] hover:bg-[#3f3f3f] text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm">Hoje</button>
+                    <button id="next-month" class="bg-[#2D2D2D] hover:bg-[#3f3f3f] text-white font-bold p-2 rounded-lg transition-colors"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </header>
+
+            <!-- Grid do Calendário -->
+            <div>
+                <div class="calendar-grid mb-4">
+                    <div class="day-name text-center text-gray-400">Dom</div>
+                    <div class="day-name text-center text-gray-400">Seg</div>
+                    <div class="day-name text-center text-gray-400">Ter</div>
+                    <div class="day-name text-center text-gray-400">Qua</div>
+                    <div class="day-name text-center text-gray-400">Qui</div>
+                    <div class="day-name text-center text-gray-400">Sex</div>
+                    <div class="day-name text-center text-gray-400">Sáb</div>
+                </div>
+                <div id="calendar-body" class="calendar-grid">
+                    <!-- Dias do calendário serão inseridos aqui -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal para adicionar/editar notas -->
+    <div id="noteModal" class="fixed inset-0 bg-black bg-opacity-70 flex justify-center items-center z-30 hidden">
+        <div class="bg-[#1E1E1E] p-6 rounded-lg max-w-md w-full mx-4 flex flex-col" id="noteModalContent">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="modal-title" class="font-bold text-xl">Adicionar Nota</h3>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="flex-grow overflow-y-auto pr-2 space-y-4">
+                <div>
+                    <label for="noteText" class="block text-sm font-medium mb-1">Nota</label>
+                    <textarea id="noteText" rows="4" class="form-textarea" placeholder="Escreva sua nota aqui..."></textarea>
+                </div>
+                <div class="flex space-x-2">
+                    <div class="w-1/2">
+                        <label for="startTime" class="block text-sm font-medium mb-1">Início</label>
+                        <input type="time" id="startTime" class="form-input">
+                    </div>
+                    <div class="w-1/2">
+                        <label for="endTime" class="block text-sm font-medium mb-1">Término</label>
+                        <input type="time" id="endTime" class="form-input">
+                    </div>
+                </div>
+                <div>
+                    <label for="noteContentType" class="block text-sm font-medium mb-1">Tipo de Conteúdo</label>
+                    <select id="noteContentType" class="form-select"></select>
+                </div>
+                <div>
+                    <h4 class="text-sm font-medium mb-2">Disciplinas</h4>
+                    <div id="notePlatforms" class="space-y-2">
+                        <!-- Checkboxes de disciplina inseridos aqui -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end space-x-4">
+                <div id="completedContainer" class="hidden">
+                    <label for="noteCompleted" class="flex items-center cursor-pointer text-sm text-gray-300 hover:text-white">
+                        <input type="checkbox" id="noteCompleted" class="form-checkbox h-4 w-4 bg-gray-700 border-gray-600 text-[#2CE69B] focus:ring-offset-0 focus:ring-0 rounded mr-2">
+                        <span>Concluído</span>
+                    </label>
+                </div>
+                <button id="deleteNoteBtn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors hidden">Excluir</button>
+                <button id="saveNoteBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        document.addEventListener('DOMContentLoaded', function () {
+            // Elementos da UI
+            const monthYearEl = document.getElementById('month-year');
+            const calendarBodyEl = document.getElementById('calendar-body');
+            const prevMonthBtn = document.getElementById('prev-month');
+            const nextMonthBtn = document.getElementById('next-month');
+            const todayBtn = document.getElementById('today-btn');
+            
+            const filterPlatformsEl = document.getElementById('filterPlatforms');
+            const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+            const upcomingListEl = document.getElementById('upcoming-activities-list');
+
+            // Elementos do Modal
+            const noteModal = document.getElementById('noteModal');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const modalTitle = document.getElementById('modal-title');
+            const noteText = document.getElementById('noteText');
+            const startTimeEl = document.getElementById('startTime');
+            const endTimeEl = document.getElementById('endTime');
+            const noteContentType = document.getElementById('noteContentType');
+            const notePlatforms = document.getElementById('notePlatforms');
+            const noteCompletedEl = document.getElementById('noteCompleted');
+            const completedContainer = document.getElementById('completedContainer');
+            const saveNoteBtn = document.getElementById('saveNoteBtn');
+            const deleteNoteBtn = document.getElementById('deleteNoteBtn');
+
+            // Variáveis de Estado
+            let currentMonth = new Date().getMonth();
+            let currentYear = 2025;
+            let selectedDateKey = null;
+            let selectedEventId = null;
+            let events = {};
+            let activeFilters = [];
+            
+            // Constantes de Configuração
+            const contentTypes = [
+                { name: 'Trabalho', color: 'bg-blue-500', icon: '💼' },
+                { name: 'Apresentação', color: 'bg-purple-500', icon: '🖥️' },
+                { name: 'Regência', color: 'bg-green-500', icon: '🧑‍🏫' },
+                { name: 'Prova', color: 'bg-red-500', icon: '📝' },
+                { name: 'Vida pessoal', color: 'bg-yellow-500', icon: '❤️' },
+            ];
+
+            const platforms = [
+                { name: 'Estágio de Inglês', color: 'text-blue-400', icon: 'fas fa-graduation-cap' },
+                { name: 'Estágio de Português', color: 'text-green-400', icon: 'fas fa-graduation-cap' },
+                { name: 'Estudo do Texto', color: 'text-yellow-400', icon: 'fas fa-book-open' },
+                { name: 'Literatura Infanto Juvenil', color: 'text-pink-400', icon: 'fas fa-child' },
+                { name: 'Língua Inglesa', color: 'text-indigo-400', icon: 'fas fa-language' },
+                { name: 'Literatura de Língua Inglesa', color: 'text-purple-400', icon: 'fas fa-book' },
+                { name: 'Pessoal', color: 'text-gray-400', icon: 'fas fa-user' },
+            ];
+            
+            // --- Funções de Persistência Local ---
+            function saveEventsToLocalStorage() {
+                localStorage.setItem('calendar2025Events', JSON.stringify(events));
+            }
+
+            function loadEventsFromLocalStorage() {
+                const savedEvents = localStorage.getItem('calendar2025Events');
+                if (savedEvents) {
+                    events = JSON.parse(savedEvents);
+                } else {
+                    events = {};
+                }
+            }
+            
+            // --- FUNÇÕES DE LÓGICA DO CALENDÁRIO ---
+            
+            function handleSaveNote() {
+                if (!selectedDateKey) return;
+                const selectedPlatforms = Array.from(document.querySelectorAll('#notePlatforms input[name="platform"]:checked')).map(cb => cb.value);
+                if (!noteContentType.value) {
+                    console.error("Por favor, selecione um tipo de conteúdo."); return;
+                }
+                const eventData = {
+                    type: noteContentType.value, note: noteText.value.trim(),
+                    startTime: startTimeEl.value, endTime: endTimeEl.value,
+                    platforms: selectedPlatforms, completed: noteCompletedEl.checked
+                };
+                if (!events[selectedDateKey]) events[selectedDateKey] = [];
+                if (selectedEventId) {
+                    const eventIndex = events[selectedDateKey].findIndex(e => e.id === selectedEventId);
+                    if (eventIndex > -1) events[selectedDateKey][eventIndex] = { ...eventData, id: selectedEventId };
+                } else {
+                    events[selectedDateKey].push({ ...eventData, id: Date.now() });
+                }
+                saveEventsToLocalStorage();
+                renderCalendar();
+                closeNoteModal();
+            }
+
+            function handleDeleteNote() {
+                if (selectedDateKey && selectedEventId && events[selectedDateKey]) {
+                    events[selectedDateKey] = events[selectedDateKey].filter(e => e.id !== selectedEventId);
+                    if (events[selectedDateKey].length === 0) delete events[selectedDateKey];
+                    saveEventsToLocalStorage();
+                    renderCalendar();
+                    closeNoteModal();
+                }
+            }
+
+            // --- Funções de UI ---
+            
+            function setupModalAndFilters() {
+                noteContentType.innerHTML = contentTypes.map(ct => `<option value="${ct.name}">${ct.icon} ${ct.name}</option>`).join('');
+                notePlatforms.innerHTML = platforms.map(p => `
+                    <label for="modal-${p.name}" class="flex items-center cursor-pointer text-sm">
+                        <input type="checkbox" id="modal-${p.name}" name="platform" value="${p.name}" class="form-checkbox h-4 w-4 bg-gray-700 border-gray-600 text-[#2CE69B] focus:ring-offset-0 focus:ring-0 rounded mr-2">
+                        <i class="${p.icon} ${p.color} mr-2"></i>
+                        <span>${p.name}</span>
+                    </label>
+                `).join('');
+                filterPlatformsEl.innerHTML = platforms.map(p => `
+                    <button data-filter="${p.name}" class="w-full text-left p-2 rounded-lg bg-[#2D2D2D] hover:bg-[#3f3f3f] transition-colors flex items-center text-sm">
+                        <i class="${p.icon} ${p.color} mr-2 w-4 text-center"></i>
+                        <span>${p.name}</span>
+                    </button>
+                `).join('');
+            }
+
+            function openNoteModal(dateKey, eventId = null) {
+                selectedDateKey = dateKey;
+                selectedEventId = eventId;
+                
+                if (eventId && events[dateKey]) {
+                    const eventData = events[dateKey].find(e => e.id === eventId);
+                    if (eventData) {
+                        modalTitle.textContent = 'Editar Nota';
+                        noteText.value = eventData.note || '';
+                        startTimeEl.value = eventData.startTime || '';
+                        endTimeEl.value = eventData.endTime || '';
+                        noteContentType.value = eventData.type;
+                        noteCompletedEl.checked = eventData.completed || false;
+                        document.querySelectorAll('#notePlatforms input[name="platform"]').forEach(cb => {
+                            cb.checked = eventData.platforms.includes(cb.value);
+                        });
+                        deleteNoteBtn.classList.remove('hidden');
+                        completedContainer.classList.remove('hidden');
+                    }
+                } else {
+                    modalTitle.textContent = 'Adicionar Nota';
+                    noteText.value = '';
+                    startTimeEl.value = '';
+                    endTimeEl.value = '';
+                    noteContentType.selectedIndex = 0;
+                    noteCompletedEl.checked = false;
+                    document.querySelectorAll('#notePlatforms input[name="platform"]').forEach(cb => cb.checked = false);
+                    deleteNoteBtn.classList.add('hidden');
+                    completedContainer.classList.add('hidden');
+                }
+                noteModal.classList.remove('hidden');
+            }
+
+            function closeNoteModal() {
+                noteModal.classList.add('hidden');
+                selectedDateKey = null;
+                selectedEventId = null;
+            }
+
+            function toggleFilter(platformName) {
+                const btn = document.querySelector(`button[data-filter="${platformName}"]`);
+                const index = activeFilters.indexOf(platformName);
+                if (index > -1) {
+                    activeFilters.splice(index, 1);
+                    btn.classList.remove('bg-[#2CE69B]', 'text-black', 'font-semibold');
+                    btn.classList.add('bg-[#2D2D2D]');
+                } else {
+                    activeFilters.push(platformName);
+                    btn.classList.add('bg-[#2CE69B]', 'text-black', 'font-semibold');
+                    btn.classList.remove('bg-[#2D2D2D]');
+                }
+                renderCalendar();
+            }
+
+            function renderUpcomingActivities() {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                const allMonthEvents = [];
+                for (const dateKey in events) {
+                    const eventDate = new Date(dateKey + 'T00:00:00');
+                    if (eventDate.getFullYear() === currentYear && eventDate.getMonth() === currentMonth && eventDate >= today) {
+                        events[dateKey].forEach(event => {
+                            allMonthEvents.push({ ...event, date: dateKey });
+                        });
+                    }
+                }
+
+                const filteredEvents = activeFilters.length > 0
+                    ? allMonthEvents.filter(event => event.platforms.some(p => activeFilters.includes(p)))
+                    : allMonthEvents;
+
+                filteredEvents.sort((a, b) => {
+                    const dateA = new Date(a.date);
+                    const dateB = new Date(b.date);
+                    if (dateA < dateB) return -1;
+                    if (dateA > dateB) return 1;
+                    if (a.startTime && b.startTime) return a.startTime.localeCompare(b.startTime);
+                    if (a.startTime) return -1;
+                    if (b.startTime) return 1;
+                    return 0;
+                });
+
+                if (filteredEvents.length === 0) {
+                    upcomingListEl.innerHTML = `<p class="text-sm text-gray-500">Nenhuma atividade futura encontrada.</p>`;
+                    return;
+                }
+
+                upcomingListEl.innerHTML = filteredEvents.map(event => {
+                    const eventDate = new Date(event.date + 'T00:00:00');
+                    const day = String(eventDate.getDate()).padStart(2, '0');
+                    const month = String(eventDate.getMonth() + 1).padStart(2, '0');
+                    const time = event.startTime ? ` - ${event.startTime}` : '';
+                    const noteText = event.note || 'Sem título';
+                    const contentType = contentTypes.find(ct => ct.name === event.type);
+                    const color = contentType ? contentType.color.replace('bg-', 'border-') : 'border-gray-500';
+                    const completedClass = event.completed ? 'line-through text-gray-500' : 'font-bold';
+
+                    return `
+                        <div class="text-sm p-2 bg-[#2D2D2D] rounded-lg border-l-4 ${color} cursor-pointer hover:bg-[#3f3f3f]" 
+                             data-date="${event.date}" data-event-id="${event.id}" title="${noteText}">
+                            <div class="${completedClass} truncate">${noteText}</div>
+                            <div class="text-xs text-gray-400">${day}/${month}${time}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function renderCalendar() {
+                const date = new Date(currentYear, currentMonth, 1);
+                monthYearEl.textContent = date.toLocaleString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^\w/, c => c.toUpperCase());
+                calendarBodyEl.innerHTML = '';
+                
+                const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay();
+                const lastDateOfMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+                const prevLastDate = new Date(currentYear, currentMonth, 0).getDate();
+
+                for (let i = firstDayOfMonth; i > 0; i--) {
+                    calendarBodyEl.innerHTML += `<div class="day other-month p-2 rounded-lg"><span class="day-number">${prevLastDate - i + 1}</span></div>`;
+                }
+
+                for (let i = 1; i <= lastDateOfMonth; i++) {
+                    const currentDate = new Date(currentYear, currentMonth, i);
+                    const dateKey = currentDate.toISOString().split('T')[0];
+                    const today = new Date();
+                    const isToday = today.getFullYear() === currentYear && today.getMonth() === currentMonth && today.getDate() === i;
+                    
+                    let dayHtml = `<div class="day bg-[#2D2D2D] hover:bg-[#3f3f3f] p-2 rounded-lg flex flex-col" data-date="${dateKey}">`;
+                    dayHtml += `<span class="day-number ${isToday ? 'bg-[#2CE69B] text-black rounded-full w-6 h-6 flex items-center justify-center font-bold' : ''}">${i}</span>`;
+                    
+                    dayHtml += `<div class="events-container flex-grow overflow-y-auto pr-1 mt-1 cursor-pointer">`;
+                    if (events[dateKey] && events[dateKey].length > 0) {
+                        const dayEvents = [...events[dateKey]].sort((a,b) => (a.startTime || '').localeCompare(b.startTime || ''));
+                        dayEvents.forEach(event => {
+                            const matchesFilter = activeFilters.length === 0 || event.platforms.some(p => activeFilters.includes(p));
+                            if (matchesFilter) {
+                                const contentType = contentTypes.find(ct => ct.name === event.type);
+                                const color = contentType ? contentType.color : 'bg-gray-500';
+                                const completedClass = event.completed ? 'bg-transparent border border-gray-600 text-gray-400 line-through' : `${color} text-white font-semibold`;
+                                
+                                let eventIconHtml = '';
+                                if (event.platforms && event.platforms.length > 0) {
+                                    const platformInfo = platforms.find(p => p.name === event.platforms[0]);
+                                    if (platformInfo) {
+                                        eventIconHtml = `<i class="${platformInfo.icon} ${platformInfo.color}"></i>`;
+                                    }
+                                } else if (event.note) {
+                                    eventIconHtml = '<span>📝</span>';
+                                }
+
+                                dayHtml += `<div class="event ${completedClass}" data-event-id="${event.id}">
+                                                ${eventIconHtml}
+                                                <span class="truncate">${event.type}</span>
+                                            </div>`;
+                            }
+                        });
+                    }
+                    dayHtml += `</div></div>`;
+                    calendarBodyEl.innerHTML += dayHtml;
+                }
+
+                const totalDaysRendered = calendarBodyEl.children.length;
+                const nextDays = (7 - (totalDaysRendered % 7)) % 7;
+                for (let i = 1; i <= nextDays; i++) {
+                     calendarBodyEl.innerHTML += `<div class="day other-month p-2 rounded-lg"><span class="day-number">${i}</span></div>`;
+                }
+
+                renderUpcomingActivities();
+            }
+
+            // --- Event Listeners ---
+            prevMonthBtn.addEventListener('click', () => { currentMonth = (currentMonth === 0) ? 11 : currentMonth - 1; renderCalendar(); });
+            nextMonthBtn.addEventListener('click', () => { currentMonth = (currentMonth === 11) ? 0 : currentMonth + 1; renderCalendar(); });
+            todayBtn.addEventListener('click', () => {
+                const today = new Date();
+                currentYear = 2025;
+                currentMonth = (today.getFullYear() === 2025) ? today.getMonth() : 0;
+                renderCalendar();
+            });
+            
+            calendarBodyEl.addEventListener('click', (e) => {
+                const dayEl = e.target.closest('.day[data-date]');
+                if (!dayEl) return;
+                const eventEl = e.target.closest('.event[data-event-id]');
+                const dateKey = dayEl.dataset.date;
+                if (eventEl) {
+                    openNoteModal(dateKey, Number(eventEl.dataset.eventId));
+                } else {
+                    openNoteModal(dateKey);
+                }
+            });
+
+            upcomingListEl.addEventListener('click', (e) => {
+                const activityEl = e.target.closest('[data-event-id]');
+                if (activityEl) {
+                    const dateKey = activityEl.dataset.date;
+                    const eventId = Number(activityEl.dataset.eventId);
+                    openNoteModal(dateKey, eventId);
+                }
+            });
+
+            closeModalBtn.addEventListener('click', closeNoteModal);
+            noteModal.addEventListener('click', (e) => { if (e.target === noteModal) closeNoteModal(); });
+            saveNoteBtn.addEventListener('click', handleSaveNote);
+            deleteNoteBtn.addEventListener('click', handleDeleteNote);
+            
+            filterPlatformsEl.addEventListener('click', (e) => {
+                const button = e.target.closest('button[data-filter]');
+                if(button) {
+                    toggleFilter(button.dataset.filter);
+                }
+            });
+
+            clearFiltersBtn.addEventListener('click', () => {
+                activeFilters = [];
+                document.querySelectorAll('#filterPlatforms button').forEach(btn => {
+                    btn.classList.remove('bg-[#2CE69B]', 'text-black', 'font-semibold');
+                    btn.classList.add('bg-[#2D2D2D]');
+                });
+                renderCalendar();
+            });
+            
+            // --- PONTO DE ENTRADA DA APLICAÇÃO ---
+            if (new Date().getFullYear() !== 2025) { currentMonth = 0; }
+            
+            loadEventsFromLocalStorage();
+            setupModalAndFilters();
+            renderCalendar(); // Renderiza o calendário vazio inicialmente
+        });
+    </script>
+</body>
+</html>
+
